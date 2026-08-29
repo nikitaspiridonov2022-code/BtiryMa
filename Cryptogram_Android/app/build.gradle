@@ -1,0 +1,10 @@
+plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.15.0'
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
+
+android { namespace 'com.cryptogram.app'; compileSdk 35
+    defaultConfig { applicationId 'com.cryptogram.app'; minSdk 24; targetSdk 35; versionCode 1; versionName '1.0.0' }
+}

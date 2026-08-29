@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cryptogram</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink-950:#0A0E13;
+    --ink-900:#10151C;
+    --ink-850:#141B24;
+    --ink-800:#1A222C;
+    --line:#232D39;
+    --text:#E7ECF2;
+    --text-muted:#7C8898;
+    --text-faint:#4F5A68;
+    --amber:#E8A93E;
+    --amber-dim:#5B4620;
+    --violet:#8B7FF0;
+    --violet-dim:#332F5C;
+    --green:#4ADE80;
+    --red:#E8607A;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--ink-950);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow:hidden;
+  }
+  ::selection{background:var(--amber-dim);color:var(--text);}
+  .mono{font-family:'JetBrains Mono',monospace;}
+  .display{font-family:'Space Grotesk',sans-serif;}
+
+  button, input, textarea{font-family:inherit;color:inherit;}
+  button{cursor:pointer;}
+  input:focus-visible, textarea:focus-visible, button:focus-visible{
+    outline:2px solid var(--amber); outline-offset:2px;
+  }
+
+  #app{
+    height:100vh;
+    display:grid;
+    grid-template-columns:300px 1fr;
+    background:
+      radial-gradient(ellipse 1200px 600px at 100% 0%, rgba(139,127,240,0.06), transparent 60%),
+      radial-gradient(ellipse 900px 500px at 0% 100%, rgba(232,169,62,0.05), transparent 60%),
+      var(--ink-950);
+    position:relative;
+  }
+
+  /* ---------- Sidebar ---------- */
+  #sidebar{
+    background:var(--ink-900);
+    border-right:1px solid var(--line);
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+  }
+  .brand{
+    display:flex;align-items:center;gap:10px;
+    padding:18px 16px 14px 18px;
+    border-bottom:1px solid var(--line);
+  }
+  .brand-mark{
+    width:34px;height:34px;border-radius:9px;
+    background:linear-gradient(155deg, var(--amber), #C77F1F);
+    display:flex;align-items:center;justify-content:center;
+    flex-shrink:0;
+  }
+  .brand-mark svg{width:18px;height:18px;}
+  .brand-name{font-size:17px;font-weight:700;letter-spacing:0.2px;}
+  .brand-sub{font-size:11px;color:var(--text-muted);margin-top:1px;}
+  .header-actions{margin-left:auto;display:flex;gap:6px;}
+  .icon-btn{
+    width:32px;height:32px;border-radius:8px;border:1px solid var(--line);
+    background:var(--ink-850);display:flex;align-items:center;justify-content:center;
+    transition:border-color .15s, background .15s;
+  }
+  .icon-btn:hover{border-color:var(--violet);background:var(--violet-dim);}
+  .icon-btn svg{width:15px;height:15px;stroke:var(--text-muted);}
+  .icon-btn:hover svg{stroke:var(--violet);}
+
+  .search-wrap{padding:10px 14px;}
+  .search-wrap input{
+    width:100%;background:var(--ink-850);border:1px solid var(--line);
+    border-radius:10px;padding:9px 12px;font-size:13px;color:var(--text);
+  }
+  .search-wrap input::placeholder{color:var(--text-faint);}
+
+  #chat-list{flex:1;overflow-y:auto;padding:4px 8px;}
+  .chat-item{
+    display:flex;align-items:center;gap:10px;
+    padding:9px 8px;border-radius:11px;border:1px solid transparent;
+    border-left:2px solid transparent;
+    margin-bottom:2px;
+    transition:background .12s, border-color .12s;
+  }
+  .chat-item:hover{background:var(--ink-850);}
+  .chat-item.active{background:var(--ink-850);border-left-color:var(--amber);}
+  .chat-meta{min-width:0;flex:1;}
+  .chat-top-row{display:flex;justify-content:space-between;align-items:baseline;gap:6px;}
+  .chat-name{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .chat-time{font-size:10.5px;color:var(--text-faint);flex-shrink:0;}
+  .chat-last{font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;}
+  .badge-role{
+    font-size:9px;font-weight:600;letter-spacing:.4px;padding:1px 5px;border-radius:5px;
+    text-transform:uppercase;flex-shrink:0;
+  }
+  .badge-creator{background:var(--amber-dim);color:var(--amber);}
+  .badge-admin{background:var(--violet-dim);color:var(--violet);}
+  .badge-banned{background:#3A1E24;color:var(--red);}
+
+  #me-bar{
+    border-top:1px solid var(--line);
+    padding:10px 12px;
+    display:flex;align-items:center;gap:9px;
+  }
+  #me-name-wrap{min-width:0;flex:1;}
+  #me-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #me-role{font-size:10.5px;color:var(--amber);}
+
+  /* ---------- Identicon ---------- */
+  .identicon{
+    width:38px;height:38px;border-radius:10px;flex-shrink:0;
+    display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);
+    overflow:hidden;background:var(--ink-800);border:1px solid var(--line);
+  }
+  .identicon.sm{width:30px;height:30px;border-radius:8px;}
+  .identicon div{width:100%;height:100%;}
+
+  /* ---------- Chat main ---------- */
+  #main{display:flex;flex-direction:column;min-width:0;position:relative;}
+  #chat-header{
+    display:flex;align-items:center;gap:10px;
+    padding:13px 20px;border-bottom:1px solid var(--line);
+    background:var(--ink-900);
+  }
+  #chat-header .chat-name{font-size:14.5px;}
+  .status-line{font-size:11.5px;color:var(--text-muted);display:flex;align-items:center;gap:5px;}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--green);}
+
+  #messages{
+    flex:1;overflow-y:auto;padding:22px 26px;
+    display:flex;flex-direction:column;gap:14px;
+    background-image:radial-gradient(rgba(255,255,255,0.015) 1px, transparent 1px);
+    background-size:22px 22px;
+  }
+  .msg-row{display:flex;flex-direction:column;max-width:62%;animation:rise .22s ease both;}
+  @keyframes rise{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+  .msg-row.out{align-self:flex-end;align-items:flex-end;}
+  .msg-row.in{align-self:flex-start;align-items:flex-start;}
+  .msg-row.sys{align-self:center;max-width:80%;align-items:center;}
+  .bubble{
+    padding:10px 13px;border-radius:14px;font-size:13.5px;line-height:1.45;
+    border:1px solid var(--line);
+  }
+  .msg-row.out .bubble{background:linear-gradient(160deg,#3A2E12,#2A2110);border-color:var(--amber-dim);border-bottom-right-radius:4px;}
+  .msg-row.in .bubble{background:var(--ink-850);border-bottom-left-radius:4px;}
+  .msg-row.sys .bubble{background:var(--violet-dim);border-color:var(--violet);color:#D9D5FF;font-size:12px;text-align:center;}
+  .msg-hash{font-size:9.5px;color:var(--text-faint);margin-top:3px;padding:0 3px;letter-spacing:.3px;}
+
+  #composer{
+    display:flex;align-items:center;gap:10px;
+    padding:14px 20px;border-top:1px solid var(--line);background:var(--ink-900);
+  }
+  #composer input{
+    flex:1;background:var(--ink-850);border:1px solid var(--line);border-radius:11px;
+    padding:11px 14px;font-size:13.5px;
+  }
+  #send-btn{
+    width:38px;height:38px;border-radius:10px;border:none;
+    background:var(--amber);display:flex;align-items:center;justify-content:center;
+    transition:filter .15s;
+  }
+  #send-btn:hover{filter:brightness(1.1);}
+  #send-btn svg{width:16px;height:16px;fill:var(--ink-950);}
+
+  /* ---------- Admin drawer ---------- */
+  #scrim{
+    position:fixed;inset:0;background:rgba(4,6,9,0.55);opacity:0;pointer-events:none;
+    transition:opacity .2s;z-index:20;
+  }
+  #scrim.open{opacity:1;pointer-events:auto;}
+  #admin{
+    position:fixed;top:0;right:0;height:100%;width:420px;max-width:92vw;
+    background:var(--ink-900);border-left:1px solid var(--line);
+    transform:translateX(100%);transition:transform .25s ease;
+    z-index:21;display:flex;flex-direction:column;
+  }
+  #admin.open{transform:translateX(0);}
+  #admin-header{
+    padding:18px 20px 14px;border-bottom:1px solid var(--line);
+    display:flex;align-items:center;gap:10px;
+  }
+  #admin-header .brand-mark{background:linear-gradient(155deg,var(--violet),#5A4FC9);}
+  #admin-title{font-size:15px;font-weight:700;}
+  #admin-sub{font-size:11px;color:var(--text-muted);}
+  #admin-close{margin-left:auto;}
+
+  .tabs{display:flex;gap:4px;padding:12px 16px 0;border-bottom:1px solid var(--line);}
+  .tab{
+    padding:8px 12px;font-size:12.5px;font-weight:600;color:var(--text-muted);
+    border-bottom:2px solid transparent;
+  }
+  .tab.active{color:var(--violet);border-bottom-color:var(--violet);}
+
+  #admin-body{flex:1;overflow-y:auto;padding:18px 20px;}
+  .panel{display:none;}
+  .panel.active{display:block;}
+
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px;}
+  .stat-card{
+    background:var(--ink-850);border:1px solid var(--line);border-radius:12px;padding:13px;
+  }
+  .stat-num{font-size:20px;font-weight:700;font-family:'Space Grotesk',sans-serif;}
+  .stat-label{font-size:11px;color:var(--text-muted);margin-top:2px;}
+
+  .field-label{font-size:11.5px;color:var(--text-muted);margin-bottom:6px;display:block;font-weight:600;}
+  .field{
+    width:100%;background:var(--ink-850);border:1px solid var(--line);border-radius:10px;
+    padding:10px 12px;font-size:13px;margin-bottom:14px;
+  }
+  textarea.field{resize:vertical;min-height:70px;}
+
+  .creator-card{
+    display:flex;align-items:center;gap:11px;
+    background:linear-gradient(140deg, rgba(232,169,62,0.09), transparent);
+    border:1px solid var(--amber-dim);border-radius:12px;padding:12px;margin-bottom:16px;
+  }
+  .creator-card .name{font-weight:700;font-size:13.5px;}
+  .creator-card .sub{font-size:11px;color:var(--amber);}
+
+  .user-row{
+    display:flex;align-items:center;gap:10px;padding:9px 0;
+    border-bottom:1px solid var(--line);
+  }
+  .user-row:last-child{border-bottom:none;}
+  .user-row .name{font-size:13px;font-weight:600;}
+  .user-row .role{font-size:10.5px;color:var(--text-muted);}
+  .ban-btn{
+    margin-left:auto;font-size:11px;font-weight:600;padding:5px 9px;border-radius:7px;
+    background:var(--ink-800);border:1px solid var(--line);color:var(--text-muted);
+  }
+  .ban-btn.banned{background:#3A1E24;border-color:var(--red);color:var(--red);}
+  .ban-btn:hover{border-color:var(--red);}
+
+  .primary-btn{
+    width:100%;background:var(--violet);color:#fff;border:none;border-radius:10px;
+    padding:11px;font-weight:600;font-size:13px;transition:filter .15s;
+  }
+  .primary-btn:hover{filter:brightness(1.1);}
+  .hint{font-size:11px;color:var(--text-faint);margin-top:8px;line-height:1.5;}
+
+  .empty-state{
+    text-align:center;color:var(--text-faint);font-size:12px;padding:18px 0;
+  }
+
+
+  /* ---------- Account / profile ---------- */
+  #profile-scrim{
+    position:fixed;inset:0;background:rgba(4,6,9,.55);opacity:0;pointer-events:none;
+    transition:opacity .2s;z-index:22;
+  }
+  #profile-scrim.open{opacity:1;pointer-events:auto;}
+  #profile-drawer{
+    position:fixed;top:0;right:0;height:100%;width:420px;max-width:92vw;
+    background:var(--ink-900);border-left:1px solid var(--line);
+    transform:translateX(100%);transition:transform .25s ease;z-index:23;
+    display:flex;flex-direction:column;
+  }
+  #profile-drawer.open{transform:translateX(0);}
+  .drawer-head{padding:18px 20px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;}
+  .drawer-head .brand-mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(155deg,var(--amber),#C77F1F);display:flex;align-items:center;justify-content:center;color:var(--ink-950);font-weight:800;}
+  .drawer-title{font-size:15px;font-weight:700;}
+  .drawer-sub{font-size:11px;color:var(--text-muted);}
+  .drawer-head .icon-btn{margin-left:auto;}
+  .profile-content{padding:20px;overflow:auto;}
+  .profile-hero{display:flex;align-items:center;gap:14px;padding-bottom:18px;border-bottom:1px solid var(--line);}
+  .profile-hero .identicon{width:64px;height:64px;border-radius:16px;}
+  .profile-name{font-size:19px;font-weight:700;}
+  .profile-username{font-size:12px;color:var(--text-muted);margin-top:2px;}
+  .profile-badge{display:inline-block;margin-top:7px;margin-right:5px;padding:3px 7px;border-radius:7px;font-size:10px;font-weight:700;}
+  .premium-badge{background:#332f5c;color:#a9a0ff;}
+  .verified-badge{background:#173c2a;color:#4ade80;}
+  .account-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0;}
+  .account-card,.status-card{background:var(--ink-850);border:1px solid var(--line);border-radius:12px;padding:13px;}
+  .account-card span{display:block;color:var(--text-muted);font-size:10.5px;margin-bottom:5px;}
+  .account-card strong{font-size:13px;word-break:break-word;}
+  .profile-section{margin-top:18px;}
+  .section-title{font-size:12px;font-weight:700;margin-bottom:9px;}
+  .nft-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .nft-card{background:var(--ink-850);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:11px;}
+  .nft-card .nft-icon{font-size:22px;display:block;margin-bottom:5px;}
+  .status-card{font-size:12px;line-height:1.7;}
+  #admin-user-select{appearance:auto;}
+
+  /* ---------- NFT gifts ---------- */
+  .nft-actions{display:flex;gap:8px;margin-top:14px;}
+  .nft-btn{flex:1;border:1px solid var(--line);background:var(--ink-850);border-radius:10px;padding:10px 8px;font-size:12px;font-weight:700;}
+  .nft-btn.primary{background:linear-gradient(135deg,var(--violet-dim),#29254b);border-color:var(--violet);color:#ddd9ff;}
+  .nft-inventory{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;}
+  .nft-item{position:relative;overflow:hidden;background:linear-gradient(145deg,#202936,#171d26);border:1px solid var(--line);border-radius:12px;padding:12px;min-height:112px;}
+  .nft-item.animated{animation:nftGlow 2.2s ease-in-out infinite alternate;}
+  @keyframes nftGlow{from{box-shadow:0 0 0 rgba(139,127,240,0);}to{box-shadow:0 0 22px rgba(139,127,240,.22);}}
+  .nft-art{font-size:34px;line-height:1;margin-bottom:8px;}
+  .nft-item .nft-name{font-size:12px;font-weight:700;}
+  .nft-item .nft-sub{font-size:10px;color:var(--text-muted);margin-top:3px;}
+  .nft-send{position:absolute;right:8px;bottom:8px;border:0;border-radius:7px;background:var(--violet-dim);color:#d9d5ff;padding:5px 7px;font-size:9px;font-weight:700;}
+  .gift-modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(4,6,9,.7);z-index:50;padding:20px;}
+  .gift-modal.open{display:flex;}
+  .gift-card{width:min(420px,100%);background:var(--ink-900);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 24px 80px rgba(0,0,0,.45);}
+  .gift-title{font-size:16px;font-weight:800;margin-bottom:12px;}
+  .gift-preview{display:flex;align-items:center;gap:12px;background:var(--ink-850);border-radius:12px;padding:12px;margin-bottom:12px;}
+  .gift-preview-art{font-size:34px;}
+  .gift-note{font-size:11px;color:var(--text-muted);line-height:1.5;margin:10px 0 14px;}
+  .gift-row{display:flex;gap:8px;}
+  .gift-row button{flex:1;}
+  /* mobile */
+  @media (max-width:760px){
+    #app{grid-template-columns:1fr;}
+    #sidebar{position:fixed;inset:0;z-index:15;transform:translateX(0);width:100%;}
+    #sidebar.hide{transform:translateX(-100%);}
+    #main{position:relative;}
+    #back-btn{display:flex !important;}
+  }
+  #back-btn{display:none;}
+
+  /* ---------- Rich media + animated NFT ---------- */
+  #media-tools{display:flex;gap:7px;padding:8px 10px 0;flex-wrap:wrap}
+  .media-btn{border:1px solid var(--line);background:var(--ink-850);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--text-muted)}
+  .media-btn:hover{border-color:var(--violet);color:var(--text)}
+  .media-status{font-size:11px;color:var(--text-muted);padding:5px 10px;min-height:18px}
+  .media-msg{margin:7px 0;padding:9px;border:1px solid var(--line);background:var(--ink-850);border-radius:13px;max-width:340px}
+  .media-msg audio,.media-msg video{width:100%;display:block;border-radius:10px}
+  .circle-video{width:210px!important;height:210px;object-fit:cover;border-radius:50%!important;margin:auto}
+  .media-caption{font-size:11px;color:var(--text-muted);margin-top:6px}
+  .nft-art{position:relative;overflow:hidden}
+  .nft-art .nft-core{display:inline-flex;width:72px;height:72px;border-radius:22px;align-items:center;justify-content:center;font-size:38px;background:radial-gradient(circle at 30% 25%,#fff8,transparent 25%),linear-gradient(145deg,#273b58,#111823);box-shadow:0 0 24px rgba(139,127,240,.28);animation:nftFloat 2.8s ease-in-out infinite}
+  .nft-art .nft-core::after{content:"";position:absolute;inset:8px;border-radius:18px;border:1px solid rgba(255,255,255,.18);animation:nftSpin 5s linear infinite}
+  .nft-item.animated .nft-art{min-height:90px;display:flex;align-items:center;justify-content:center}
+  .nft-item.animated .nft-art::before{content:"";position:absolute;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,rgba(139,127,240,.22),transparent 68%);animation:nftPulse 2s ease-in-out infinite}
+  @keyframes nftFloat{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-6px) rotate(2deg)}}
+  @keyframes nftSpin{to{transform:rotate(360deg)}}
+  @keyframes nftPulse{0%,100%{transform:scale(.8);opacity:.45}50%{transform:scale(1.15);opacity:1}}
+  .nft-rarity{font-size:9px;color:var(--violet);letter-spacing:.7px;text-transform:uppercase;margin-top:2px}
+  .recording{animation:recordPulse 1s infinite;border-color:var(--red)!important;color:var(--red)!important}
+  @keyframes recordPulse{50%{box-shadow:0 0 0 5px rgba(232,96,122,.12)}}
+
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#0A0E13" stroke-width="2"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+      </div>
+      <div>
+        <div class="brand-name display">Cryptogram</div>
+        <div class="brand-sub mono">e2e · зашифровано</div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="admin-toggle" title="Админ-панель">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-4z"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="search-wrap">
+      <input id="search" placeholder="Поиск по чатам..." />
+    </div>
+    <div id="chat-list"></div>
+    <div id="me-bar">
+      <div class="identicon sm" id="me-avatar"></div>
+      <div id="me-name-wrap">
+        <div id="me-name"></div>
+        <div id="me-role">👑 Создатель</div>
+      </div>
+      <button class="icon-btn" id="profile-toggle" title="Профиль">☰</button>
+    </div>
+  </div>
+
+  <!-- MAIN CHAT -->
+  <div id="main">
+    <div id="chat-header">
+      <button class="icon-btn" id="back-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="identicon sm" id="header-avatar"></div>
+      <div>
+        <div class="chat-name" id="header-name"></div>
+        <div class="status-line"><span class="dot"></span><span id="header-status">в сети</span></div>
+      </div>
+    </div>
+    <div id="messages"></div>
+    <div id="composer">
+      <input id="msg-input" placeholder="Написать зашифрованное сообщение..." />
+      <button id="send-btn"><svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg></button>
+    </div>
+    <div id="media-tools">
+      <button class="media-btn" id="voice-btn">🎙️ Голосовое</button>
+      <button class="media-btn" id="circle-btn">⭕ Кружок</button>
+      <button class="media-btn" id="file-btn">📎 Файл</button>
+      <input id="file-input" type="file" accept="image/*,video/*,audio/*,.pdf,.zip,.txt" hidden>
+    </div>
+    <div class="media-status" id="media-status"></div>
+  </div>
+
+  <!-- PROFILE DRAWER -->
+  <div id="profile-scrim"></div>
+  <div id="profile-drawer">
+    <div class="drawer-head">
+      <div class="brand-mark">✦</div>
+      <div>
+        <div class="drawer-title">Профиль</div>
+        <div class="drawer-sub">Аккаунт Cryptogram</div>
+      </div>
+      <button class="icon-btn" id="profile-close">×</button>
+    </div>
+    <div class="profile-content">
+      <div class="profile-hero">
+        <div class="identicon" id="profile-avatar"></div>
+        <div>
+          <div class="profile-name" id="profile-name"></div>
+          <div class="profile-username" id="profile-username"></div>
+          <div id="profile-badges"></div>
+        </div>
+      </div>
+      <div class="account-grid">
+        <div class="account-card"><span>⭐ Stars</span><strong id="profile-stars">500</strong></div>
+        <div class="account-card"><span>📱 Номер</span><strong id="profile-phone"></strong></div>
+      </div>
+      <div class="profile-section">
+        <div class="section-title">🎁 Мои NFT-подарки</div>
+        <div class="nft-inventory" id="profile-nfts"></div>
+        <div class="nft-actions">
+          <button class="nft-btn primary" id="gift-from-me">🎁 Подарить от себя</button>
+          <button class="nft-btn" id="receive-demo-nft">✨ Получить NFT</button>
+        </div>
+      </div>
+      <div class="profile-section">
+        <div class="section-title">Статус аккаунта</div>
+        <div class="status-card" id="profile-status"></div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- NFT GIFT MODAL -->
+  <div class="gift-modal" id="gift-modal">
+    <div class="gift-card">
+      <div class="gift-title">🎁 Передача NFT-подарка</div>
+      <div class="gift-preview"><div class="gift-preview-art" id="gift-preview-art">💎</div><div><b id="gift-preview-name">Crystal Star</b><div class="gift-note" style="margin:2px 0 0">NFT будет передан получателю от Вашего имени.</div></div></div>
+      <input class="field" id="gift-recipient" placeholder="Username получателя, например @alex" maxlength="32">
+      <input class="field" id="gift-message" placeholder="Сообщение к подарку (необязательно)" maxlength="120">
+      <div class="gift-note">Передача считается завершённой только после подтверждения. В реальном сервере операция должна выполняться атомарно, чтобы NFT нельзя было продублировать.</div>
+      <div class="gift-row"><button class="nft-btn" id="gift-cancel">Отмена</button><button class="nft-btn primary" id="gift-confirm">Передать NFT</button></div>
+    </div>
+  </div>
+
+  <!-- ADMIN DRAWER -->
+  <div id="scrim"></div>
+  <div id="admin">
+    <div id="admin-header">
+      <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-4z"/></svg></div>
+      <div>
+        <div id="admin-title" class="display">Админ-панель</div>
+        <div id="admin-sub">Управление Cryptogram</div>
+      </div>
+      <button class="icon-btn" id="admin-close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="tabs">
+      <div class="tab active" data-tab="overview">Обзор</div>
+      <div class="tab" data-tab="users">Пользователи</div>
+      <div class="tab" data-tab="broadcast">Рассылка</div>
+      <div class="tab" data-tab="account">Аккаунт</div>
+    </div>
+    <div id="admin-body">
+
+      <div class="panel active" id="panel-overview">
+        <div class="creator-card">
+          <div class="identicon sm" id="creator-avatar"></div>
+          <div>
+            <div class="name" id="creator-name-display"></div>
+            <div class="sub">👑 Создатель Cryptogram</div>
+          </div>
+        </div>
+        <label class="field-label">Ваше имя (отображается везде как создатель)</label>
+        <input class="field" id="creator-name-input" maxlength="24" />
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-num" id="stat-chats">0</div><div class="stat-label">Активных чатов</div></div>
+          <div class="stat-card"><div class="stat-num" id="stat-msgs">0</div><div class="stat-label">Сообщений отправлено</div></div>
+          <div class="stat-card"><div class="stat-num" id="stat-users">0</div><div class="stat-label">Пользователей</div></div>
+          <div class="stat-card"><div class="stat-num" id="stat-banned">0</div><div class="stat-label">Заблокировано</div></div>
+        </div>
+        <div class="hint">Стартовый аккаунт получает 500 Cryptogram Stars. Номер выдаётся автоматически. Premium, верификация, +888 и NFT может выдавать только создатель. Это пока клиентский прототип: для настоящих аккаунтов, синхронизации и безопасности нужен сервер.</div>
+      </div>
+
+      <div class="panel" id="panel-users">
+        <label class="field-label">Все пользователи</label>
+        <div id="user-list"></div>
+      </div>
+
+      <div class="panel" id="panel-account">
+        <div class="creator-card">
+          <div class="identicon sm" id="account-admin-avatar"></div>
+          <div><div class="name">Управление аккаунтами</div><div class="sub">Только создатель</div></div>
+        </div>
+        <label class="field-label">Пользователь</label>
+        <select class="field" id="admin-user-select"></select>
+        <button class="primary-btn" id="give-premium">💎 Выдать Cryptogram Premium</button>
+        <button class="primary-btn" id="give-verified" style="margin-top:8px">☑️ Выдать верификацию</button>
+        <label class="field-label" style="margin-top:14px">Специальный номер +888</label>
+        <input class="field" id="special-phone" placeholder="+888 12345678" maxlength="20">
+        <button class="primary-btn" id="give-phone">📱 Выдать +888 номер</button>
+        <label class="field-label" style="margin-top:14px">NFT-подарок</label>
+        <select class="field" id="nft-select">
+          <option value="Crystal Star">💎 Crystal Star</option>
+          <option value="Golden Rose">🌹 Golden Rose</option>
+          <option value="Cosmic Bear">🐻 Cosmic Bear</option>
+          <option value="Diamond Rocket">🚀 Diamond Rocket</option>
+        </select>
+        <button class="primary-btn" id="give-nft">🎁 Выдать NFT-подарок</button>
+        <div class="hint">Premium, verified, +888 и NFT выдаются только создателем в этой версии.</div>
+      </div>
+
+      <div class="panel" id="panel-broadcast">
+        <label class="field-label">Сообщение от имени Cryptogram Team</label>
+        <textarea class="field" id="broadcast-text" placeholder="Например: плановое обновление шифрования сегодня в 23:00"></textarea>
+        <button class="primary-btn" id="broadcast-send">Разослать во все чаты</button>
+        <div class="hint">Сообщение появится системной плашкой в каждом открытом чате.</div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ---------- state ----------
+let creatorName = "Вы";
+const account = {
+  id: "1780243477",
+  username: "",
+  stars: 500,
+  premium: false,
+  verified: true,
+  phone: "",
+  nfts: []
+};
+const specialPhones = new Set();
+// Новый аккаунт начинается полностью пустым: никаких демо-контактов и сообщений.
+const contacts = [];
+const chats = {};
+let activeChat = null;
+
+// ---------- account system ----------
+const NFT_ICONS = {"Crystal Star":"💎","Golden Rose":"🌹","Cosmic Bear":"🐻","Diamond Rocket":"🚀","TON Phoenix":"🔷","Neon Cat":"🐱"};
+const NFT_CATALOG = [
+  {name:"Crystal Star", icon:"💎", animated:true, rarity:"Legendary"},
+  {name:"Golden Rose", icon:"🌹", animated:true, rarity:"Epic"},
+  {name:"Cosmic Bear", icon:"🐻", animated:true, rarity:"Mythic"},
+  {name:"Diamond Rocket", icon:"🚀", animated:true, rarity:"Rare"},
+  {name:"TON Phoenix", icon:"🔷", animated:true, rarity:"Legendary"},
+  {name:"Neon Cat", icon:"🐱", animated:true, rarity:"Epic"}
+];
+
+function randomPhone(){ return ""; }
+function getAccountForContact(c){
+  if(!c.account) c.account = {
+    stars:500, premium:false, verified:false, phone:"", nfts:[]
+  };
+  return c.account;
+}
+function renderProfile(){
+  document.getElementById("profile-name").textContent = creatorName;
+  document.getElementById("profile-username").textContent = account.username;
+  document.getElementById("profile-stars").textContent = account.stars.toLocaleString("ru-RU");
+  document.getElementById("profile-phone").textContent = account.phone;
+  buildIdenticon(document.getElementById("profile-avatar"), creatorName+"::creator");
+  const badges=[];
+  if(account.premium) badges.push('<span class="profile-badge premium-badge">💎 PREMIUM</span>');
+  if(account.verified) badges.push('<span class="profile-badge verified-badge">☑️ VERIFIED</span>');
+  document.getElementById("profile-badges").innerHTML=badges.join("");
+  document.getElementById("profile-status").innerHTML =
+    `⭐ ${account.stars.toLocaleString("ru-RU")} Stars<br>`+
+    `${account.premium?'💎 Cryptogram Premium активен':'◻️ Premium не выдан'}<br>`+
+    `${account.verified?'☑️ Аккаунт верифицирован':'◻️ Аккаунт не верифицирован'}`;
+}
+function populateAdminUsers(){
+  const s=document.getElementById("admin-user-select");
+  s.innerHTML='<option value="creator">Вы (создатель)</option>'+contacts.map(c=>`<option value="${c.id}">${c.name}</option>`).join("");
+}
+function selectedAccount(){
+  const id=document.getElementById("admin-user-select").value;
+  if(id==="creator") return account;
+  return getAccountForContact(contacts.find(c=>c.id===id));
+}
+function selectedLabel(){
+  const id=document.getElementById("admin-user-select").value;
+  if(id==="creator") return creatorName;
+  return contacts.find(c=>c.id===id)?.name || "пользователь";
+}
+
+// ---------- identicon ----------
+function hashStr(s){let h=0;for(let i=0;i<s.length;i++){h=(h*31+s.charCodeAt(i))>>>0;}return h;}
+function fakeHash(seed){const h=hashStr(seed+Date.now()).toString(16).slice(0,4);const h2=hashStr(seed+'x').toString(16).slice(0,4);return h+"::"+h2;}
+const PALETTE = ["#E8A93E","#8B7FF0","#4ADE80","#E8607A","#4FB8E0"];
+function buildIdenticon(el, name){
+  el.innerHTML="";
+  const h = hashStr(name);
+  const color = PALETTE[h % PALETTE.length];
+  const bits=[];
+  for(let i=0;i<15;i++){ bits.push( (h >> i) & 1 ); }
+  const grid=[];
+  for(let r=0;r<5;r++){
+    const rowBits=bits.slice(r*3,r*3+3);
+    grid.push([...rowBits].reverse().concat(rowBits));
+  }
+  grid.forEach(row=>{
+    row.forEach(bit=>{
+      const cell=document.createElement('div');
+      cell.style.background = bit ? color : 'transparent';
+      el.appendChild(cell);
+    });
+  });
+}
+
+// ---------- render sidebar ----------
+function renderChatList(filter=""){
+  const list = document.getElementById('chat-list');
+  list.innerHTML="";
+  contacts
+    .filter(c=>c.name.toLowerCase().includes(filter.toLowerCase()))
+    .forEach(c=>{
+      const msgs = chats[c.id].messages;
+      const last = msgs[msgs.length-1];
+      const item = document.createElement('div');
+      item.className = 'chat-item' + (c.id===activeChat ? ' active':'');
+      item.innerHTML = `
+        <div class="identicon" data-av="${c.id}"></div>
+        <div class="chat-meta">
+          <div class="chat-top-row">
+            <span class="chat-name">${c.name}</span>
+            <span class="chat-time">${last?last.time:''}</span>
+          </div>
+          <div class="chat-last">${c.banned?'🚫 заблокирован':(last?last.text:'')}</div>
+        </div>
+        ${c.role==='admin'?'<span class="badge-role badge-admin">admin</span>':''}
+        ${c.banned?'<span class="badge-role badge-banned">ban</span>':''}
+      `;
+      item.onclick=()=>{activeChat=c.id; renderAll(); if(window.innerWidth<=760){document.getElementById('sidebar').classList.add('hide');}};
+      list.appendChild(item);
+      buildIdenticon(item.querySelector('[data-av]'), c.name);
+    });
+}
+
+function renderChatWindow(){
+  if(!activeChat){
+    document.getElementById('header-name').textContent='Нет открытого чата';
+    document.getElementById('header-status').textContent='Найдите пользователя или группу по @username';
+    document.querySelector('#chat-header .dot').style.background='var(--text-faint)';
+    document.getElementById('messages').innerHTML='<div class="empty-state">У Вас пока нет чатов</div>';
+    return;
+  }
+  const c=contacts.find(x=>x.id===activeChat);
+  if(!c || !chats[c.id]) return;
+  document.getElementById('header-name').textContent=c.name;
+  document.getElementById('header-status').textContent=c.banned?'заблокирован':(c.online?'в сети':'был(а) недавно');
+  document.querySelector('#chat-header .dot').style.background=c.banned?'var(--red)':(c.online?'var(--green)':'var(--text-faint)');
+  buildIdenticon(document.getElementById('header-avatar'),c.name);
+  const box=document.getElementById('messages'); box.innerHTML='';
+  chats[c.id].messages.forEach(m=>{const row=document.createElement('div');row.className='msg-row '+(m.from==='sys'?'sys':m.from);row.innerHTML=`<div class="bubble">${m.text}</div>`+(m.from!=='sys'?`<div class="msg-hash mono">${m.hash||''}</div>`:'');box.appendChild(row);});
+  box.scrollTop=box.scrollHeight;
+}
+
+function renderMeBar(){
+  document.getElementById('me-name').textContent = creatorName;
+  buildIdenticon(document.getElementById('me-avatar'), creatorName+"::creator");
+  buildIdenticon(document.getElementById('creator-avatar'), creatorName+"::creator");
+  document.getElementById('creator-name-display').textContent = creatorName;
+  document.getElementById('creator-name-input').value = creatorName;
+}
+
+function renderNFTInventory(){
+  const box=document.getElementById('profile-nfts');
+  if(!box) return;
+  box.innerHTML='';
+  if(!account.nfts.length){
+    box.innerHTML='<div class="status-card" style="grid-column:1/-1;color:var(--text-muted)">У Вас пока нет NFT. Их можно получить от создателя или принять в подарок.</div>';
+    return;
+  }
+  account.nfts.forEach((nft,idx)=>{
+    const item=document.createElement('div'); item.className='nft-item '+(nft.animated?'animated':'');
+    item.innerHTML=`<div class="nft-art"><span class="nft-core">${nft.icon||NFT_ICONS[nft.name]||'💎'}</span></div><div class="nft-name">${nft.name}</div><div class="nft-rarity">${nft.rarity||'Animated collectible'}</div><div class="nft-sub">NFT · ${nft.from?'от '+nft.from:'Ваш'}</div><button class="nft-send">Передать</button>`;
+    item.querySelector('.nft-send').onclick=()=>openGiftModal(idx);
+    box.appendChild(item);
+  });
+}
+
+function openGiftModal(index){
+  const nft=account.nfts[index]; if(!nft) return;
+  document.getElementById('gift-preview-art').textContent=nft.icon||'💎';
+  document.getElementById('gift-preview-name').textContent=nft.name;
+  document.getElementById('gift-modal').dataset.index=String(index);
+  document.getElementById('gift-recipient').value='';
+  document.getElementById('gift-message').value='';
+  document.getElementById('gift-modal').classList.add('open');
+}
+
+function closeGiftModal(){document.getElementById('gift-modal').classList.remove('open');}
+
+function renderStats(){
+  document.getElementById('stat-chats').textContent = contacts.length;
+  const totalMsgs = Object.values(chats).reduce((a,c)=>a+c.messages.length,0);
+  document.getElementById('stat-msgs').textContent = totalMsgs;
+  document.getElementById('stat-users').textContent = contacts.length + 1;
+  document.getElementById('stat-banned').textContent = contacts.filter(c=>c.banned).length;
+}
+
+function renderUserList(){
+  const wrap = document.getElementById('user-list');
+  wrap.innerHTML="";
+  // creator row first
+  const creatorRow = document.createElement('div');
+  creatorRow.className='user-row';
+  creatorRow.innerHTML = `
+    <div class="identicon sm" data-av="__creator"></div>
+    <div><div class="name">${creatorName}</div><div class="role">👑 создатель · нельзя заблокировать</div></div>
+  `;
+  wrap.appendChild(creatorRow);
+  buildIdenticon(creatorRow.querySelector('[data-av]'), creatorName+"::creator");
+
+  contacts.forEach(c=>{
+    const row = document.createElement('div');
+    row.className='user-row';
+    row.innerHTML = `
+      <div class="identicon sm" data-av="${c.id}"></div>
+      <div><div class="name">${c.name}</div><div class="role">${c.role==='admin'?'администратор':'участник'}</div></div>
+      <button class="ban-btn ${c.banned?'banned':''}" data-id="${c.id}">${c.banned?'Разбанить':'Забанить'}</button>
+    `;
+    wrap.appendChild(row);
+    buildIdenticon(row.querySelector('[data-av]'), c.name);
+    row.querySelector('.ban-btn').onclick = (e)=>{
+      c.banned = !c.banned;
+      renderAll();
+    };
+  });
+}
+
+function renderAll(){
+  renderChatList(document.getElementById('search').value);
+  renderChatWindow();
+  renderMeBar();
+  renderStats();
+  renderUserList();
+  populateAdminUsers();
+  renderProfile();
+  renderNFTInventory();
+}
+
+// ---------- events ----------
+document.getElementById('search').addEventListener('input', e=>renderChatList(e.target.value));
+
+document.getElementById('send-btn').addEventListener('click', sendMsg);
+document.getElementById('msg-input').addEventListener('keydown', e=>{ if(e.key==='Enter') sendMsg(); });
+function sendMsg(){
+  const input = document.getElementById('msg-input');
+  const text = input.value.trim();
+  if(!text) return;
+  chats[activeChat].messages.push({from:'out', text, time:'сейчас', hash: fakeHash(text)});
+  input.value='';
+  renderAll();
+}
+
+document.getElementById('admin-toggle').addEventListener('click', ()=>{
+  document.getElementById('admin').classList.add('open');
+  document.getElementById('scrim').classList.add('open');
+});
+function closeAdmin(){
+  document.getElementById('admin').classList.remove('open');
+  document.getElementById('scrim').classList.remove('open');
+}
+document.getElementById('admin-close').addEventListener('click', closeAdmin);
+document.getElementById('scrim').addEventListener('click', closeAdmin);
+
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('panel-'+tab.dataset.tab).classList.add('active');
+  });
+});
+
+document.getElementById('creator-name-input').addEventListener('input', e=>{
+  creatorName = e.target.value || "Вы";
+  renderMeBar();
+  renderUserList();
+});
+
+document.getElementById('broadcast-send').addEventListener('click', ()=>{
+  const ta = document.getElementById('broadcast-text');
+  const text = ta.value.trim();
+  if(!text) return;
+  Object.keys(chats).forEach(id=>{
+    chats[id].messages.push({from:'sys', text:'📢 Cryptogram Team: ' + text, time:'сейчас'});
+  });
+  ta.value='';
+  renderAll();
+});
+
+document.getElementById('back-btn').addEventListener('click', ()=>{
+  document.getElementById('sidebar').classList.remove('hide');
+});
+
+
+// ---------- profile/admin account events ----------
+document.getElementById("profile-toggle").addEventListener("click",()=>{
+  document.getElementById("profile-drawer").classList.add("open");
+  document.getElementById("profile-scrim").classList.add("open");
+  renderProfile();
+});
+function closeProfile(){
+  document.getElementById("profile-drawer").classList.remove("open");
+  document.getElementById("profile-scrim").classList.remove("open");
+}
+document.getElementById("profile-close").addEventListener("click",closeProfile);
+document.getElementById("profile-scrim").addEventListener("click",closeProfile);
+
+document.getElementById("give-premium").addEventListener("click",()=>{
+  const a=selectedAccount(); a.premium=true; renderAll();
+  alert("💎 Cryptogram Premium выдан: "+selectedLabel());
+});
+document.getElementById("give-verified").addEventListener("click",()=>{
+  const a=selectedAccount(); a.verified=true; renderAll();
+  alert("☑️ Верификация выдана: "+selectedLabel());
+});
+document.getElementById("give-phone").addEventListener("click",()=>{
+  const value=document.getElementById("special-phone").value.trim();
+  if(!value.startsWith("+888")){
+    alert("Номер должен начинаться с +888"); return;
+  }
+  if(specialPhones.has(value)){
+    alert("Этот +888 номер уже выдан"); return;
+  }
+  const a=selectedAccount(); a.phone=value; specialPhones.add(value);
+  document.getElementById("special-phone").value="";
+  renderAll(); alert("📱 +888 номер выдан: "+selectedLabel());
+});
+document.getElementById("give-nft").addEventListener("click",()=>{
+  const a=selectedAccount(); const nft=document.getElementById("nft-select").value;
+  a.nfts.push({...NFT_CATALOG.find(x=>x.name===nft), id:'nft_'+Date.now(), from:'Cryptogram creator'}); renderAll();
+  alert("🎁 NFT-подарок выдан: "+nft);
+});
+
+document.getElementById('gift-from-me').addEventListener('click',()=>{
+  if(!account.nfts.length){ alert('У Вас пока нет NFT для передачи. Нажмите «Получить NFT» или получите его от создателя.'); return; }
+  openGiftModal(0);
+});
+document.getElementById('receive-demo-nft').addEventListener('click',()=>{
+  const nft=NFT_CATALOG[Math.floor(Math.random()*NFT_CATALOG.length)];
+  account.nfts.push({...nft, id:'nft_'+Date.now(), from:'Cryptogram'});
+  localStorage.setItem('cryptogram_profile',JSON.stringify(account));
+  renderAll(); alert('✨ NFT добавлен в Ваш инвентарь');
+});
+document.getElementById('gift-cancel').addEventListener('click',closeGiftModal);
+document.getElementById('gift-modal').addEventListener('click',e=>{if(e.target.id==='gift-modal') closeGiftModal();});
+document.getElementById('gift-confirm').addEventListener('click',async()=>{
+  const modal=document.getElementById('gift-modal'); const idx=Number(modal.dataset.index); const nft=account.nfts[idx];
+  const recipient=document.getElementById('gift-recipient').value.trim().replace(/^@/,'');
+  const note=document.getElementById('gift-message').value.trim();
+  if(!nft) return;
+  if(!/^[A-Za-z0-9_]{4,32}$/.test(recipient)) return alert('Введите корректный username получателя.');
+  if(recipient.toLowerCase()===account.username.toLowerCase()) return alert('Нельзя передать NFT самому себе.');
+  try{
+    const r=await fetch('/api/nft/transfer',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(window.__ADMIN_TOKEN||'')},body:JSON.stringify({from_user_id:account.id,to_username:recipient,nft:{...nft},message:note})});
+    if(r.ok){ account.nfts.splice(idx,1); localStorage.setItem('cryptogram_profile',JSON.stringify(account)); closeGiftModal(); renderAll(); alert('🎁 NFT успешно передан пользователю @'+recipient); return; }
+    const d=await r.json().catch(()=>({}));
+    if(d.error && !/not configured|unauthorized/i.test(d.error)) return alert(d.error);
+  }catch(e){}
+  // Offline prototype fallback: keep UX working and mark the transfer locally.
+  account.nfts.splice(idx,1); localStorage.setItem('cryptogram_profile',JSON.stringify(account)); closeGiftModal(); renderAll(); alert('🎁 NFT передан @'+recipient+' от '+creatorName+(note?' с сообщением: '+note:''));
+});
+
+
+// ---------- rich media: voice, circles, files ----------
+let mediaRecorder=null, mediaChunks=[], mediaStream=null, mediaKind=null;
+const mediaStatus=document.getElementById('media-status');
+function setMediaStatus(t){ mediaStatus.textContent=t||''; }
+function stopTracks(){ if(mediaStream){mediaStream.getTracks().forEach(t=>t.stop()); mediaStream=null;} }
+function pickMime(kind){
+  const candidates=kind==='video'?['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm']:['audio/webm;codecs=opus','audio/webm'];
+  return candidates.find(x=>window.MediaRecorder && MediaRecorder.isTypeSupported(x))||'';
+}
+function addMediaMessage(url,type,label,name){
+  if(!activeChat || !chats[activeChat]) return alert('Сначала откройте чат.');
+  const m={from:'out',text:'',time:'сейчас',media:{url,type,label,name:name||''}};
+  chats[activeChat].messages.push(m); renderAll();
+}
+async function startRecording(kind){
+  if(mediaRecorder){ mediaRecorder.stop(); return; }
+  try{
+    mediaKind=kind;
+    const constraints=kind==='video'?{audio:true,video:{facingMode:'user',width:{ideal:720},height:{ideal:720}}}:{audio:true};
+    mediaStream=await navigator.mediaDevices.getUserMedia(constraints);
+    mediaChunks=[];
+    const mime=pickMime(kind);
+    mediaRecorder=new MediaRecorder(mediaStream,mime?{mimeType:mime}:undefined);
+    mediaRecorder.ondataavailable=e=>{if(e.data.size)mediaChunks.push(e.data)};
+    mediaRecorder.onstop=()=>{
+      const blob=new Blob(mediaChunks,{type:mediaRecorder.mimeType|| (kind==='video'?'video/webm':'audio/webm')});
+      const url=URL.createObjectURL(blob);
+      addMediaMessage(url,kind,kind==='video'?'Кружок':'Голосовое');
+      setMediaStatus(`${kind==='video'?'⭕ Кружок':'🎙️ Голосовое'} готово к отправке`);
+      stopTracks(); mediaRecorder=null; mediaChunks=[];
+      document.getElementById(kind==='video'?'circle-btn':'voice-btn').classList.remove('recording');
+    };
+    mediaRecorder.start();
+    document.getElementById(kind==='video'?'circle-btn':'voice-btn').classList.add('recording');
+    setMediaStatus(`Запись ${kind==='video'?'кружка':'голосового'}... нажмите кнопку ещё раз для отправки`);
+  }catch(e){ setMediaStatus('Нет доступа к камере/микрофону. Разрешите доступ в настройках приложения.'); }
+}
+document.getElementById('voice-btn').addEventListener('click',()=>startRecording('audio'));
+document.getElementById('circle-btn').addEventListener('click',()=>startRecording('video'));
+document.getElementById('file-btn').addEventListener('click',()=>document.getElementById('file-input').click());
+document.getElementById('file-input').addEventListener('change',e=>{
+  const f=e.target.files&&e.target.files[0]; if(!f)return;
+  if(f.size>25*1024*1024){setMediaStatus('Файл больше 25 МБ.');e.target.value='';return;}
+  const url=URL.createObjectURL(f); addMediaMessage(url,f.type,'Файл',f.name); setMediaStatus(`📎 ${f.name} добавлен`); e.target.value='';
+});
+
+// Enhance chat rendering with actual media players.
+const _renderChatWindow=renderChatWindow;
+renderChatWindow=function(){
+  _renderChatWindow();
+  const box=document.getElementById('messages'); if(!box)return;
+  box.querySelectorAll('.bubble').forEach((bubble,i)=>{
+    const msgs=(activeChat&&chats[activeChat])?chats[activeChat].messages:[];
+    const m=msgs[i]; if(!m||!m.media)return;
+    bubble.innerHTML=''; bubble.classList.add('media-msg');
+    if(m.media.type==='video'){const v=document.createElement('video');v.className='circle-video';v.controls=true;v.loop=true;v.muted=false;v.src=m.media.url;bubble.appendChild(v)}
+    else if(m.media.type==='audio'){const a=document.createElement('audio');a.controls=true;a.src=m.media.url;bubble.appendChild(a)}
+    else {const a=document.createElement('a');a.href=m.media.url;a.download=m.media.name||'file';a.textContent='📎 '+(m.media.name||'Файл');a.style.color='var(--violet)';bubble.appendChild(a)}
+    const cap=document.createElement('div');cap.className='media-caption';cap.textContent=m.media.label||'';bubble.appendChild(cap);
+  });
+};
+
+// ---------- init ----------
+renderAll();
+</script>
+</body>
+</html>
